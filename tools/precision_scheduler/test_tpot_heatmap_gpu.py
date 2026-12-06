@@ -21,10 +21,8 @@ from tpot_heatmap import completed_keys, load_rows
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "fixtures" / "smoke_qwen35_4b_bf16_2x2.json"
-DEFAULT_MODEL = (
-    "/data/huggingface/hub/models--Qwen--Qwen3.5-4B/snapshots/"
-    "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
-)
+# HF repo id (resolved through the local hub cache); override with a local snapshot path if needed.
+DEFAULT_MODEL = "Qwen/Qwen3.5-4B"
 
 
 def check_rows(rows: list[dict], repetitions: int) -> None:
@@ -60,7 +58,7 @@ def test_bf16_2x2_heatmap_smoke(tmp_path):
     if not os.environ.get("CUDA_VISIBLE_DEVICES"):
         pytest.skip("run under run_gpu.sh (decision 13): CUDA_VISIBLE_DEVICES is unset")
     model = os.environ.get("TPOT_HEATMAP_SMOKE_MODEL", DEFAULT_MODEL)
-    if not Path(model).exists():
+    if model.startswith(("/", ".")) and not Path(model).exists():
         pytest.skip(f"checkpoint not found: {model}")
     output = tmp_path / "heatmap"
     command = [
