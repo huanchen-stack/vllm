@@ -223,7 +223,11 @@ class RolloutPrecisionSwitcher:
             contract_log = log if log is not None else logger.warning
         self._log_contract = contract_log
         self.decider = PolicyDecider(store.policy)
-        self.rollout_index = 0
+        # A resumed online run continues its rollout numbering (the watcher gates cohorts by
+        # rollout_index): VLLM_DUAL_PRECISION_ROLLOUT_INDEX_START=k makes the first rollout k + 1.
+        self.rollout_index = int(
+            os.environ.get("VLLM_DUAL_PRECISION_ROLLOUT_INDEX_START", "0") or 0
+        )
         self.forced_precision: str | None = None
         self.ticks = 0
         self.reloads: list[tuple[int, int]] = []
@@ -369,7 +373,8 @@ class RolloutPrecisionSwitcher:
             self.decider = PolicyDecider(self.store.policy)
         revision = self.policy.policy_revision
         self.reloads.append((next_rollout_index, revision))
-        lagged = next_rollout_index >= 2 and not self.store.last_reload_advanced
+        # The first reload of this engine is exempt (rollout 1, or k + 1 after a resume).
+        lagged = len(self.reloads) >= 2 and not self.store.last_reload_advanced
         if lagged:
             self.policy_reload_lag_count += 1
             self._log_contract(
