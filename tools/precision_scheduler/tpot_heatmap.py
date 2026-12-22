@@ -745,13 +745,14 @@ def run_precision_row(args: argparse.Namespace, precision: str) -> int:
             # under the synchronized-prefill barrier (batch 64 x 8192 and batch 32 x
             # 16384 on Qwen3.5-9B at gmem 0.5: 1024 of 1200 blocks). Refuse above
             # --kv-capacity-fraction instead of hanging.
+            # All cache groups of a hybrid-attention model draw from one block pool,
+            # so the sum over groups has to fit, not each group on its own.
             usable_blocks = int(kv_config.num_blocks * args.kv_capacity_fraction)
-            if any(
-                required > usable_blocks for required in cell.required_blocks_by_group
-            ):
+            required_blocks = sum(cell.required_blocks_by_group)
+            if required_blocks > usable_blocks:
                 raise KVCapacityError(
-                    "Cell requires blocks per cache group "
-                    f"{cell.required_blocks_by_group}, but only "
+                    f"Cell requires {required_blocks} blocks (per cache group "
+                    f"{cell.required_blocks_by_group}), but only "
                     f"{usable_blocks} of {kv_config.num_blocks} blocks are usable "
                     f"(--kv-capacity-fraction {args.kv_capacity_fraction})"
                 )
